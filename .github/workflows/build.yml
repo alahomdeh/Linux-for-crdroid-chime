@@ -6,15 +6,16 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: 1. Ambil File config_hp.txt
         uses: actions/checkout@v4
 
-      - name: 2. Pasang Clang & Alat Build
+      - name: 2. Pasang Clang 18 & Alat Build
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential flex git libssl-dev libelf-dev clang lld llvm binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi libyaml-dev pkg-config
+          clang --version
 
       - name: 3. Ambil Source Kernel & Driver RTL8188EUS
         env:
@@ -45,7 +46,6 @@ jobs:
             cp "arch/arm64/configs/$DEFCONFIG" out/.config
           fi
 
-          # Nonaktifkan selinux mdp host tool jika menyebabkan error header pada Ubuntu baru
           scripts/config --file out/.config \
             --set-str LOCALVERSION "-perf-cip135-st19" \
             --enable MODULES \
@@ -56,7 +56,7 @@ jobs:
 
           make O=out ARCH=arm64 HOSTCC=clang HOSTCFLAGS="-fcommon -Wno-error" olddefconfig
 
-          make -j1 O=out \
+          make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
             HOSTCC=clang \

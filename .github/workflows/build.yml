@@ -1,0 +1,72 @@
+name: Build 8188eu.ko Poco M3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 1. Ambil File config_hp.txt
+        uses: actions/checkout@v4
+
+      - name: 2. Pasang Clang & Alat Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex git libssl-dev libelf-dev clang lld llvm binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
+
+      - name: 3. Ambil Source Kernel & Driver RTL8188EUS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh repo clone Dominium-Apum/kernel_xiaomi_chime kernel_src -- --depth=1
+          cd kernel_src
+          gh repo clone aircrack-ng/rtl8188eus drivers/net/wireless/realtek/rtl8188eus -- --depth=1
+
+          sed -i 's/CONFIG_PLATFORM_I386_PC = y/CONFIG_PLATFORM_I386_PC = n/g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          sed -i 's/CONFIG_PLATFORM_ARM64_GENERIC = n/CONFIG_PLATFORM_ARM64_GENERIC = y/g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          sed -i 's/CONFIG_80211W = n/CONFIG_80211W = y/g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          sed -i 's/CONFIG_WIFI_MONITOR = n/CONFIG_WIFI_MONITOR = y/g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          sed -i 's/-Werror//g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+
+          sed -i '/endif/i source "drivers/net/wireless/realtek/rtl8188eus/Kconfig"' drivers/net/wireless/realtek/Kconfig
+          echo 'obj-$(CONFIG_RTL888EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
+          echo 'obj-$(CONFIG_RTL8188EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
+
+      - name: 4. Compile Modul 8188eu.ko
+        working-directory: kernel_src
+        run: |
+          mkdir -p out
+          cp ../config_hp.txt out/.config
+
+          scripts/config --file out/.config --enable CFG80211_WEXT --enable MAC80211 --module RTL8188EU
+          make O=out ARCH=arm64 olddefconfig
+
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            KCFLAGS="-Wno-error" \
+            modules_prepare
+
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            KCFLAGS="-Wno-error" \
+            M=drivers/net/wireless/realtek/rtl8188eus modules
+
+      - name: 5. Upload File 8188eu.ko
+        uses: actions/upload-artifact@v4
+        with:
+          name: Modul-8188eu-ko
+          path: kernel_src/out/drivers/net/wireless/realtek/rtl8188eus/8188eu.ko

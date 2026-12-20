@@ -31,16 +31,28 @@ jobs:
           sed -i 's/-Werror//g' drivers/net/wireless/realtek/rtl8188eus/Makefile
 
           sed -i '/endif/i source "drivers/net/wireless/realtek/rtl8188eus/Kconfig"' drivers/net/wireless/realtek/Kconfig
-          echo 'obj-$(CONFIG_RTL888EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
           echo 'obj-$(CONFIG_RTL8188EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
 
       - name: 4. Compile Modul 8188eu.ko
         working-directory: kernel_src
         run: |
           mkdir -p out
-          cp ../config_hp.txt out/.config
+          if [ -f "../config_hp.txt" ]; then
+            cp ../config_hp.txt out/.config
+          else
+            DEFCONFIG="vendor/chime_defconfig"
+            [ ! -f "arch/arm64/configs/$DEFCONFIG" ] && DEFCONFIG="vendor/citrus-perf_defconfig"
+            cp "arch/arm64/configs/$DEFCONFIG" out/.config
+          fi
 
-          scripts/config --file out/.config --enable CFG80211_WEXT --enable MAC80211 --module RTL8188EU
+          scripts/config --file out/.config \
+            --set-str LOCALVERSION "-perf-cip135-st19" \
+            --enable MODULES \
+            --enable MODULE_UNLOAD \
+            --enable CFG80211_WEXT \
+            --enable MAC80211 \
+            --module RTL8188EU
+
           make O=out ARCH=arm64 olddefconfig
 
           make -j$(nproc --all) O=out \

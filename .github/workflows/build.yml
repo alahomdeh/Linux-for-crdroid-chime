@@ -15,7 +15,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential flex git libssl-dev libelf-dev clang lld llvm binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi libyaml-dev pkg-config
-          clang --version
 
       - name: 3. Ambil Source Kernel & Driver RTL8188EUS
         env:
@@ -54,14 +53,12 @@ jobs:
             --enable MAC80211 \
             --module RTL8188EU
 
-          make O=out ARCH=arm64 HOSTCC=clang HOSTCFLAGS="-fcommon -Wno-error" olddefconfig
+          make O=out ARCH=arm64 HOSTCFLAGS="-fcommon" olddefconfig
 
-          make -j$(nproc --all) O=out \
+          make -j1 O=out \
             ARCH=arm64 \
             CC=clang \
-            HOSTCC=clang \
-            HOSTCXX=clang++ \
-            HOSTCFLAGS="-fcommon -Wno-error" \
+            HOSTCFLAGS="-fcommon" \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
@@ -73,9 +70,7 @@ jobs:
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
-            HOSTCC=clang \
-            HOSTCXX=clang++ \
-            HOSTCFLAGS="-fcommon -Wno-error" \
+            HOSTCFLAGS="-fcommon" \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
